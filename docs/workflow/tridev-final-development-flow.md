@@ -2,7 +2,7 @@
 
 版本：V0.1
 日期：2026-04-17
-状态：流程真源已提取，待开发
+状态：流程真源已提取，super-dev 吸收链已启动
 
 ## 1. 文档定位
 
@@ -16,7 +16,7 @@
 
 本文件中的“本地正式接管”指 Copilot 宿主上的正式替换，不等于 TriMetaverse 最小 MVP 的正式上线。
 
-当前执行口径：本文件先作为 TriDev 的流程保留真源；在 CPO / CTO 正式上岗前，TriDev 不继续向工程化实现推进，当前优先级让位于 TriCompany 总助的 shadow 测试与本地正式接管。
+当前执行口径：本文件继续作为 TriDev 的流程保留真源；在 CEO 明确重启 TriDev 自动化开发链路后，TriDev 先通过 `TriMetaverse/reference/super-dev -> TriDev/vendor/super-dev -> TriDev 真实实现` 吸收链拆解上游能力，再逐步工程化为自身规则、schema、runbook 和宿主协议。
 
 ## 2. 来源
 
@@ -421,4 +421,5 @@ TriDev 应逐步把当前过渡动作吸收进 10 阶段流程：
 
 - TriDev 的最终流程已经可以明确为 10 阶段主线 + PRD 分支 + gate + 结构化产物 + 版本签发链。
 - 当前过渡流程仍可继续使用，但它应逐步让位给 TriDev 的正式流程定义。
-- 后续 TriDev 要做的不是再发明一套新阶段名，而是把本文件工程化为可执行规则、schema、runbook 和宿主协议。
+- `super-dev` 已作为 MIT 上游进入 reference / vendor 吸收链，当前只代表冻结基线和能力拆解起点，不代表 TriDev workflow engine 已完成。
+- 后续 TriDev 要做的不是再发明一套新阶段名，而是把本文件工程化为可执行规则、schema、runbook 和宿主协议，并按边界吸收 `super-dev` 的宿主教练、流程治理、确认门、质量门禁和审计产物能力。
