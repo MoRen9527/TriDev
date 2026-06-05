@@ -12,7 +12,9 @@ from .workflow import (
     create_run,
     create_release_bundle,
     generate_run_index,
+    generate_knowledge_bundle,
     generate_workflow_engine_plan,
+    generate_prompt_context,
     load_config,
     generate_delivery_manifest,
     normalize_stage,
@@ -27,6 +29,13 @@ from .workflow import (
     verify_release_bundle,
     write_default_config,
 )
+from .host_runtime import (
+    build_host_runtime_probe,
+    build_host_usage_profile,
+    generate_host_runtime_probe,
+    generate_host_usage_profile,
+    list_supported_hosts,
+)
 
 __all__ = [
     "ArtifactBinding",
@@ -39,6 +48,7 @@ __all__ = [
     "bind_artifacts",
     "create_run",
     "create_release_bundle",
+    "generate_knowledge_bundle",
     "generate_run_index",
     "generate_workflow_engine_plan",
     "load_config",
@@ -49,6 +59,12 @@ __all__ = [
     "record_phase_result",
     "resolve_failure",
     "resume_run",
+    "build_host_runtime_probe",
+    "build_host_usage_profile",
+    "generate_host_runtime_probe",
+    "generate_prompt_context",
+    "generate_host_usage_profile",
+    "list_supported_hosts",
     "run_workflow_engine_step",
     "summarize_run",
     "validate_run",

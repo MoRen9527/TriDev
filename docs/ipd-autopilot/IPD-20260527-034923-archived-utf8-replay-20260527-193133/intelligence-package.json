@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "tridev-ipd-stage-package",
+  "caseId": "IPD-20260527-034923",
+  "runId": "ipd-ipd-20260527-034923",
+  "stage": "INTELLIGENCE",
+  "ownerRole": "ChiefProductOfficer",
+  "generatedAt": "2026-05-27T19:20:12+08:00",
+  "goal": "? discovery ?????? PRD ??????",
+  "requiredEndpoints": [
+    "/v1/models",
+    "/v1/chat/completions"
+  ],
+  "verificationCommands": [
+    "python -m compileall openai_ingress_models.py chat_completion_service.py openai_compatible_api.py tests\\\\unit\\\\test_chat_completion_service.py tests\\\\integration\\\\test_openai_compatible_router.py",
+    "python -m pytest tests\\\\unit tests\\\\integration"
+  ],
+  "outOfScope": [
+    "TriAvatar ??????",
+    "TriMem ????",
+    "?? OpenAI ??????"
+  ],
+  "successSignals": [
+    "??????????????",
+    "?????? Designing ???????????"
+  ],
+  "references": {
+    "triStacissProduct": "D:\\OneDrive\\Code\\ai\\Tristaciss\\docs\\registry\\product-state.md",
+    "triStacissCode": "D:\\OneDrive\\Code\\ai\\Tristaciss\\docs\\registry\\code-state.md",
+    "triAvatarProduct": "D:\\OneDrive\\Code\\ai\\Triavatar\\docs\\registry\\product-state.md",
+    "triMemBusiness": "D:\\OneDrive\\Code\\ai\\TriMem\\docs\\registry\\business-state.md",
+    "triStacissRouter": "D:\\OneDrive\\Code\\ai\\Tristaciss\\api-server\\openai_compatible_api.py",
+    "triStacissService": "D:\\OneDrive\\Code\\ai\\Tristaciss\\api-server\\chat_completion_service.py",
+    "triStacissFastapi": "D:\\OneDrive\\Code\\ai\\Tristaciss\\api-server\\fastapi_stream.py"
+  }
+}

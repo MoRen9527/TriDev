@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0",
+  "defaultMode": "copilot-local",
+  "supportRoot": "..\\TriMetaverse\\TriDev-copilot-host-assets",
+  "stageArtifactTypes": {
+    "DISCOVERY": "reference-evidence",
+    "INTELLIGENCE": "prd",
+    "DESIGNING": "tech-plan",
+    "CODING": "implementation",
+    "VERIFY-INTEGRATION": "test-report",
+    "REDTEAM": "security-report",
+    "QA": "test-report",
+    "DEPLOYMENT": "deployment-evidence",
+    "ASSURANCE": "assurance-report",
+    "DELIVERY": "delivery-evidence"
+  },
+  "allowedArtifactTypes": [
+    "generic",
+    "reference-evidence",
+    "knowledge-bundle",
+    "market-report",
+    "prd",
+    "ops-plan",
+    "budget-guard",
+    "tech-plan",
+    "implementation",
+    "test-report",
+    "security-report",
+    "deployment-evidence",
+    "assurance-report",
+    "delivery-evidence"
+  ],
+  "gateOwnerDefaults": {
+    "DISCOVERY": "ChiefProductOfficer",
+    "INTELLIGENCE": "ChiefProductOfficer",
+    "DESIGNING": "ChiefTechnologyOfficer",
+    "CODING": "ChiefTechnologyOfficer",
+    "VERIFY-INTEGRATION": "ChiefTechnologyOfficer",
+    "REDTEAM": "ChiefTechnologyOfficer",
+    "QA": "ChiefTechnologyOfficer",
+    "DEPLOYMENT": "ChiefTechnologyOfficer",
+    "ASSURANCE": "ChiefTechnologyOfficer",
+    "DELIVERY": "ChiefProductOfficer"
+  },
+  "enginePolicy": {
+    "autoExecutableActions": [
+      "record-phase-result"
+    ],
+    "manualApprovalActions": [
+      "approve-gate",
+      "resolve-failure"
+    ],
+    "manualReleaseActions": [
+      "create-release-bundle"
+    ]
+  }
+}

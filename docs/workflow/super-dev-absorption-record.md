@@ -49,9 +49,9 @@
 - 不把上游产品宣传直接写成 TriDev 已完成功能。
 - 第一阶段不把上游 backend、frontend、website、demo media 或部署资产写成 TriDev 生产表面；它们应先归类为后续产品壳吸收候选。
 - 不把 vendor 代码转换成 TriMC 正式宿主语义。
-- 第一阶段不把上游 host onboarding、host adapter installation 或 multi-host readiness probe 接入 TriDev engine；当前执行仍在 Copilot 宿主上，未来正式宿主适配归 TriHost。
+- 第一阶段不把上游完整 multi-host onboarding、host adapter installation 或 cross-host parity 全量接入 TriDev engine；当前先落地 Copilot-first 宿主切片与 runtime probe，未来正式多宿主适配仍归 TriHost。
 - 不丢弃 slash / skill / integrate、website / demo、backend 或 frontend shell 资产；它们作为后续吸收轨道，由 CPO / CTO / TriHost 分 owner 承接。
-- 首个 Copilot-host 本地 workflow engine 可靠性切片已以 TriDev 自有 run / gate / evidence 执行层落地，并补齐 typed artifact、配置策略、engine policy、plan digest、step ledger、engine state、CI 验证入口和运营闭环；仍不得把它扩大表述为完整自动化开发平台、宿主 onboarding 或 TriHost 接管能力。
+- 首个 Copilot-host 本地 workflow engine 可靠性切片已以 TriDev 自有 run / gate / evidence 执行层落地，并补齐 typed artifact、配置策略、engine policy、plan digest、step ledger、engine state、`workflow-state`、`SESSION_BRIEF`、`workflow-history/latest`、`review-state/*`、`machine-playbook.json`、`role-work-plan.json`、`role-adapters.json`、`executor-brief.json`、`knowledge-bundle.json`、`host-prompt-context.json`、`coding-task-plan.json`、`coding-task-ledger.json`、Copilot-first `.github/copilot-instructions.md` / `.github/skills/tridev-core/SKILL.md` / `.github/agents/tridev.agent.md`、host usage profile / runtime probe、CI 验证入口和运营闭环；仍不得把它扩大表述为完整自动化开发平台或 TriHost 已接管能力。
 
 ## Vendor 快照排除项
 
@@ -59,6 +59,6 @@ vendor 副本排除了 git 元数据、依赖缓存、虚拟环境、运行日�
 
 ## 下一步工程边界
 
-TriDev 下一步应继续扩展当前 local engine / adapter，把 `super-dev` 概念映射到 TriDev 十阶段流程。首个可执行切片已经覆盖 run metadata、reference evidence、phase result、顺序 gate、typed artifact binding、`tridev.config.json` 配置策略、engine policy、plan digest 防陈旧执行、step-id 幂等、step ledger、engine state、digest 校验、run validate、审计事件流、delivery manifest、release bundle、resume 恢复点、failure / rollback / resolve 闭环、run index、schema version、基础运行锁、release 完整性校验、CI 验证入口和 workflow summary；后续还需要补齐签发版本号、自动任务调度和岗位联动 adapter 协议。
+TriDev 下一步应继续扩展当前 local engine / adapter，把 `super-dev` 概念映射到 TriDev 十阶段流程。当前切片已经覆盖 run metadata、reference evidence、phase result、顺序 gate、typed artifact binding、`tridev.config.json` 配置策略、engine policy、plan digest 防陈旧执行、step-id 幂等、step ledger、engine state、`workflow-state`、`SESSION_BRIEF`、`workflow-history/latest`、`review-state/*`、`machine-playbook.json`、`role-work-plan.json`、`role-adapters.json`、`executor-brief.json`、`knowledge-bundle.json`、`host-prompt-context.json`、`coding-task-plan.json`、`coding-task-ledger.json`、Copilot-first host instructions / skill / agent surface、host usage profile、host runtime probe、install / surface / runtime parity scorecard、task artifact scope guard、changed-file / diff evidence、显式 verify command hooks、failure-budget retry queue、digest 校验、run validate、审计事件流、delivery manifest、release bundle、resume 恢复点、failure / rollback / resolve 闭环、run index、schema version、基础运行锁、release 完整性校验、CLI `host-list` / `host-profile` / `host-probe` / `knowledge-bundle` / `prompt-context` / `status` / `review` / `playbook` / `role-plan` / `role-adapters` / `executor-brief` / `task-plan` / `task-step` 入口和 workflow summary；后续还需要补齐签发版本号、自动任务调度和跨 run 策略调度。
 
 CPO / CTO 的结合方案记录在 `tridev-super-dev-integration-proposal.md`。

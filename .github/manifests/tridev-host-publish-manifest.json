@@ -1,0 +1,40 @@
+{
+  "manifestId": "tridev-host-publish-manifest-v0.1",
+  "date": "2026-05-27",
+  "status": "active",
+  "sourceRoot": "TriDev",
+  "supportRoot": "TriMetaverse/TriDev-copilot-host-assets",
+  "bindingConfig": "TriDev/tridev.config.json",
+  "governedBy": [
+    "TriDev/docs/workflow/host-publish-flow.md",
+    "TriDev/docs/registry/product-state.md",
+    "TriDev/docs/registry/code-state.md"
+  ],
+  "moduleDiscoverySurfaces": [
+    "TriDev/.github/agents/TriDevBusinessStrategyRegistry.agent.md",
+    "TriDev/.github/agents/TriDevProductRegistry.agent.md",
+    "TriDev/.github/agents/TriDevCodeRegistry.agent.md"
+  ],
+  "liveSurfaces": [
+    "TriDev/AGENTS.md",
+    "TriDev/.github/copilot-instructions.md",
+    "TriDev/.github/skills/tridev-core/SKILL.md",
+    "TriDev/.github/agents/tridev.agent.md"
+  ],
+  "supportArtifacts": [
+    {
+      "kind": "run-artifacts",
+      "path": "TriMetaverse/TriDev-copilot-host-assets/docs/runs"
+    },
+    {
+      "kind": "host-onboard-artifacts",
+      "path": "TriMetaverse/TriDev-copilot-host-assets/docs/host-onboard"
+    }
+  ],
+  "notes": [
+    "TriDev adopts a minimal source-support-binding-live publish rule for dynamic host/runtime artifacts.",
+    "TriDev does not reuse TriCompany employee lifecycle publishing; its publish unit is workflow/runtime output, not employee kits.",
+    "Dynamic run and host-onboard artifacts must not be treated as source truth inside TriDev/docs.",
+    "Module-local .github/agents stays limited to registry or code/document maintenance agents; tridev.agent.md is one of those maintenance-oriented module agents."
+  ]
+}

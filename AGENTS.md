@@ -11,7 +11,7 @@
 - 当前仓库已进入 `super-dev` 开源吸收链启动阶段。
 - 当前已建立 `TriMetaverse/reference/super-dev -> TriDev/vendor/super-dev -> TriDev 真实实现` 的 reference / vendor 基线。
 - 当前已落地 TriDev 自有最小 run / gate / evidence 执行层。
-- 当前已落地 Copilot-host 本地 workflow engine 可靠性切片，但仍尚无完整岗位联动自动开发 adapter、公司级总流程编排、签发机制或版本产物协议。
+- 当前已落地 Copilot-host 本地 workflow engine 可靠性切片，并新增 Copilot-first `.github/copilot-instructions.md` / skill / agent surface、`knowledge-bundle.json` / `host-prompt-context.json`、changed-file / diff evidence、failure-budget retry queue 与 host runtime parity probe；但仍尚无完整岗位联动自动开发 adapter、公司级总流程编排、完整多宿主 parity、签发机制或版本产物协议。
 - 在真实流程、README 扩展文档或实现出现前，除已完成的 reference / vendor 吸收基线与最小执行层外，其他能力都应标记为 `待开发`、`待初始化` 或 `待定义`。
 
 ## Boundary Notes
@@ -38,7 +38,7 @@
 - `TriDevProductRegistry`
 - `TriDevCodeRegistry`
 
-当前 registry agent canonical discovery 位于 `TriDev/.github/agents/`。同名中央 discovery 文件不应在 `TriMetaverse/.github/agents/` 并行保留；中央只通过 manifest 和 registry closeout 工作流路由本模块 registry。
+当前 registry agent canonical discovery 位于 `TriDev/.github/agents/`。该目录只保留模块 registry 或代码 / 文档维护类智能体；`tridev.agent.md` 归这类模块内维护智能体。中央同名 discovery 文件不应为模块 registry 并行保留；中央只通过 manifest 和 registry closeout 工作流路由本模块 registry。
 
 ## Update Discipline
 

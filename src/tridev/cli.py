@@ -5,19 +5,34 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+from .host_runtime import (
+    generate_host_runtime_probe,
+    generate_host_usage_profile,
+    list_supported_hosts,
+)
 from .workflow import (
     ReferenceEvidence,
     create_run,
     create_release_bundle,
     generate_delivery_manifest,
+    generate_executor_brief,
+    generate_knowledge_bundle,
+    generate_machine_playbook,
+    generate_prompt_context,
     generate_run_index,
+    generate_role_adapters,
+    generate_role_work_plan,
+    generate_task_plan,
     generate_workflow_engine_plan,
+    get_run_status,
     load_config,
     record_failure,
     record_gate,
     record_phase_result,
+    record_stage_review,
     resolve_failure,
     resume_run,
+    run_task_executor_step,
     run_workflow_engine_step,
     summarize_run,
     validate_run,
@@ -35,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     start_parser.add_argument("--run-id")
     start_parser.add_argument("--task", required=True)
     start_parser.add_argument("--mode", default="copilot-local")
+    start_parser.add_argument("--work-mode", default="new")
     start_parser.add_argument("--branch-id", default="main")
     start_parser.add_argument("--upstream")
     start_parser.add_argument("--reference-path")
@@ -90,9 +106,72 @@ def main(argv: list[str] | None = None) -> int:
     summary_parser.add_argument("--root", default=".")
     summary_parser.add_argument("--run-id", required=True)
 
+    status_parser = subparsers.add_parser("status")
+    status_parser.add_argument("--root", default=".")
+    status_parser.add_argument("--run-id", required=True)
+
+    host_list_parser = subparsers.add_parser("host-list")
+    host_list_parser.add_argument("--root", default=".")
+
+    host_profile_parser = subparsers.add_parser("host-profile")
+    host_profile_parser.add_argument("--root", default=".")
+    host_profile_parser.add_argument("--host", required=True)
+
+    host_probe_parser = subparsers.add_parser("host-probe")
+    host_probe_parser.add_argument("--root", default=".")
+    host_probe_parser.add_argument("--host", required=True)
+
+    prompt_context_parser = subparsers.add_parser("prompt-context")
+    prompt_context_parser.add_argument("--root", default=".")
+    prompt_context_parser.add_argument("--run-id", required=True)
+
+    knowledge_bundle_parser = subparsers.add_parser("knowledge-bundle")
+    knowledge_bundle_parser.add_argument("--root", default=".")
+    knowledge_bundle_parser.add_argument("--run-id", required=True)
+
+    playbook_parser = subparsers.add_parser("playbook")
+    playbook_parser.add_argument("--root", default=".")
+    playbook_parser.add_argument("--run-id", required=True)
+
+    role_plan_parser = subparsers.add_parser("role-plan")
+    role_plan_parser.add_argument("--root", default=".")
+    role_plan_parser.add_argument("--run-id", required=True)
+
+    role_adapters_parser = subparsers.add_parser("role-adapters")
+    role_adapters_parser.add_argument("--root", default=".")
+    role_adapters_parser.add_argument("--run-id", required=True)
+
+    executor_brief_parser = subparsers.add_parser("executor-brief")
+    executor_brief_parser.add_argument("--root", default=".")
+    executor_brief_parser.add_argument("--run-id", required=True)
+
+    task_plan_parser = subparsers.add_parser("task-plan")
+    task_plan_parser.add_argument("--root", default=".")
+    task_plan_parser.add_argument("--run-id", required=True)
+    task_plan_parser.add_argument("--stage", default="")
+
+    task_step_parser = subparsers.add_parser("task-step")
+    task_step_parser.add_argument("--root", default=".")
+    task_step_parser.add_argument("--run-id", required=True)
+    task_step_parser.add_argument("--task-id", required=True)
+    task_step_parser.add_argument("--status", required=True)
+    task_step_parser.add_argument("--artifact", action="append", default=[])
+    task_step_parser.add_argument("--summary", default="")
+    task_step_parser.add_argument("--stage", default="")
+    task_step_parser.add_argument("--notes", default="")
+    task_step_parser.add_argument("--verify-command", action="append", default=[])
+
     resume_parser = subparsers.add_parser("resume")
     resume_parser.add_argument("--root", default=".")
     resume_parser.add_argument("--run-id", required=True)
+
+    review_parser = subparsers.add_parser("review")
+    review_parser.add_argument("--root", default=".")
+    review_parser.add_argument("--run-id", required=True)
+    review_parser.add_argument("--type", required=True)
+    review_parser.add_argument("--status", required=True)
+    review_parser.add_argument("--comment", default="")
+    review_parser.add_argument("--reviewed-by", default="")
 
     validate_parser = subparsers.add_parser("validate")
     validate_parser.add_argument("--root", default=".")
@@ -148,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.root),
             task=args.task,
             mode=args.mode,
+            work_mode=args.work_mode,
             branch_id=args.branch_id,
             run_id=args.run_id,
             reference_evidence=evidence,
@@ -220,9 +300,90 @@ def main(argv: list[str] | None = None) -> int:
         print(str(summary_file))
         return 0
 
+    if args.command == "status":
+        status = get_run_status(Path(args.root), run_id=args.run_id)
+        print(json.dumps(status, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "host-list":
+        print(json.dumps({"hosts": list(list_supported_hosts())}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "host-profile":
+        profile_file = generate_host_usage_profile(Path(args.root), host_id=args.host)
+        print(str(profile_file))
+        return 0
+
+    if args.command == "host-probe":
+        probe_file = generate_host_runtime_probe(Path(args.root), host_id=args.host)
+        print(str(probe_file))
+        return 0
+
+    if args.command == "prompt-context":
+        prompt_context_file = generate_prompt_context(Path(args.root), run_id=args.run_id)
+        print(str(prompt_context_file))
+        return 0
+
+    if args.command == "knowledge-bundle":
+        knowledge_bundle_file = generate_knowledge_bundle(Path(args.root), run_id=args.run_id)
+        print(str(knowledge_bundle_file))
+        return 0
+
+    if args.command == "playbook":
+        playbook_file = generate_machine_playbook(Path(args.root), run_id=args.run_id)
+        print(str(playbook_file))
+        return 0
+
+    if args.command == "role-plan":
+        plan_file = generate_role_work_plan(Path(args.root), run_id=args.run_id)
+        print(str(plan_file))
+        return 0
+
+    if args.command == "role-adapters":
+        adapters_file = generate_role_adapters(Path(args.root), run_id=args.run_id)
+        print(str(adapters_file))
+        return 0
+
+    if args.command == "executor-brief":
+        brief_file = generate_executor_brief(Path(args.root), run_id=args.run_id)
+        print(str(brief_file))
+        return 0
+
+    if args.command == "task-plan":
+        task_plan_file = generate_task_plan(Path(args.root), run_id=args.run_id, stage=args.stage)
+        print(str(task_plan_file))
+        return 0
+
+    if args.command == "task-step":
+        report = run_task_executor_step(
+            Path(args.root),
+            run_id=args.run_id,
+            task_id=args.task_id,
+            status=args.status,
+            artifact_refs=list(args.artifact),
+            summary=args.summary,
+            stage=args.stage,
+            notes=args.notes,
+            verify_commands=list(args.verify_command),
+        )
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0 if report["executed"] else 1
+
     if args.command == "resume":
         report = resume_run(Path(args.root), run_id=args.run_id)
         print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "review":
+        payload = record_stage_review(
+            Path(args.root),
+            run_id=args.run_id,
+            review_type=args.type,
+            status=args.status,
+            comment=args.comment,
+            reviewed_by=args.reviewed_by,
+        )
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "validate":
