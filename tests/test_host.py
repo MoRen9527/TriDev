@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from tridev.cli import main
@@ -142,6 +144,31 @@ class TriDevHostTests(unittest.TestCase):
             self.assertEqual(probe_exit, 0)
             self.assertTrue((root / "docs" / "host-onboard" / "copilot-cli-usage-profile.md").exists())
             self.assertTrue((root / "docs" / "host-onboard" / "copilot-cli-runtime-probe.md").exists())
+
+    def test_cli_next_and_continue_commands_prepare_latest_run_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            create_run(root, run_id="continue-cli-run", task="cli continue", reference_evidence=_reference_evidence())
+
+            next_stdout = io.StringIO()
+            with redirect_stdout(next_stdout):
+                next_exit = main(["next", "--root", str(root)])
+
+            continue_stdout = io.StringIO()
+            with redirect_stdout(continue_stdout):
+                continue_exit = main(["continue", "--root", str(root), "--run-id", "continue-cli-run"])
+
+            next_payload = json.loads(next_stdout.getvalue())
+            continue_payload = json.loads(continue_stdout.getvalue())
+
+            self.assertEqual(next_exit, 0)
+            self.assertEqual(continue_exit, 0)
+            self.assertEqual(next_payload["runId"], "continue-cli-run")
+            self.assertEqual(next_payload["resolvedBy"], "latest-active-run")
+            self.assertEqual(continue_payload["runId"], "continue-cli-run")
+            self.assertEqual(continue_payload["resolvedBy"], "explicit-run-id")
+            self.assertTrue(Path(next_payload["preparedFiles"]["knowledgeBundlePath"]).exists())
+            self.assertTrue(Path(continue_payload["preparedFiles"]["taskPlanPath"]).exists())
 
     def test_host_reports_honor_configured_support_root(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -12,6 +12,7 @@ from .host_runtime import (
 )
 from .workflow import (
     ReferenceEvidence,
+    build_run_continue_summary,
     create_run,
     create_release_bundle,
     generate_delivery_manifest,
@@ -77,6 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     gate_parser.add_argument("--artifact-type", default="")
     gate_parser.add_argument("--comments", default="")
     gate_parser.add_argument("--force", action="store_true")
+
+    next_parser = subparsers.add_parser("next")
+    next_parser.add_argument("--root", default=".")
+    next_parser.add_argument("--run-id", default="")
+
+    continue_parser = subparsers.add_parser("continue")
+    continue_parser.add_argument("--root", default=".")
+    continue_parser.add_argument("--run-id", default="")
 
     failure_parser = subparsers.add_parser("failure")
     failure_parser.add_argument("--root", default=".")
@@ -257,6 +266,11 @@ def main(argv: list[str] | None = None) -> int:
             artifact_type=args.artifact_type,
         )
         print(json.dumps(asdict(entry), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command in {"next", "continue"}:
+        report = build_run_continue_summary(Path(args.root), run_id=args.run_id)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "failure":

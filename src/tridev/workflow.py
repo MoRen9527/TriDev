@@ -400,6 +400,58 @@ def get_run_status(root: str | Path, *, run_id: str) -> dict[str, Any]:
     return summary
 
 
+def resolve_latest_active_run(root: str | Path) -> str:
+    root_path = Path(root).resolve()
+    index_file = generate_run_index(root_path)
+    payload = _read_json(index_file)
+    runs = [
+        entry
+        for entry in payload.get("runs", [])
+        if str(entry.get("status", "")).strip() != "completed"
+    ]
+    if not runs:
+        raise FileNotFoundError("No active TriDev run found")
+
+    def _sort_key(entry: dict[str, Any]) -> tuple[datetime, str]:
+        updated_at = str(entry.get("updatedAt", "")).strip()
+        if updated_at:
+            try:
+                normalized = updated_at.replace("Z", "+00:00")
+                return (datetime.fromisoformat(normalized), str(entry.get("runId", "")))
+            except ValueError:
+                pass
+        return (datetime.min.replace(tzinfo=timezone.utc), str(entry.get("runId", "")))
+
+    runs.sort(key=_sort_key, reverse=True)
+    return str(runs[0].get("runId", "")).strip()
+
+
+def build_run_continue_summary(root: str | Path, *, run_id: str = "") -> dict[str, Any]:
+    root_path = Path(root).resolve()
+    explicit_run_id = str(run_id).strip()
+    resolved_run_id = explicit_run_id or resolve_latest_active_run(root_path)
+    resolved_by = "explicit-run-id" if explicit_run_id else "latest-active-run"
+
+    prepared_files = {
+        "knowledgeBundlePath": str(generate_knowledge_bundle(root_path, run_id=resolved_run_id)),
+        "promptContextPath": str(generate_prompt_context(root_path, run_id=resolved_run_id)),
+        "machinePlaybookPath": str(generate_machine_playbook(root_path, run_id=resolved_run_id)),
+        "roleWorkPlanPath": str(generate_role_work_plan(root_path, run_id=resolved_run_id)),
+        "roleAdaptersPath": str(generate_role_adapters(root_path, run_id=resolved_run_id)),
+        "executorBriefPath": str(generate_executor_brief(root_path, run_id=resolved_run_id)),
+        "taskPlanPath": str(generate_task_plan(root_path, run_id=resolved_run_id)),
+    }
+    status = get_run_status(root_path, run_id=resolved_run_id)
+    status.update(
+        {
+            "resolvedRunId": resolved_run_id,
+            "resolvedBy": resolved_by,
+            "preparedFiles": prepared_files,
+        }
+    )
+    return status
+
+
 def generate_machine_playbook(root: str | Path, *, run_id: str) -> Path:
     root_path = Path(root).resolve()
     _ensure_run_exists(root_path, run_id)
@@ -1913,6 +1965,8 @@ def _role_adapters_payload(
         "schemaVersion": SCHEMA_VERSION,
         "runId": run_id,
         "stage": current_stage,
+        "nextAction": str(workflow_state.get("nextAction", "")).strip(),
+        "executionMode": str(workflow_state.get("executionMode", "")).strip(),
         "adapters": current_entry["adapters"],
         "stageAdapters": stage_adapters,
         "generatedAt": _utc_now(),
@@ -1934,6 +1988,7 @@ def _role_adapters_for_stage(stage_entry: dict[str, Any]) -> list[dict[str, Any]
         role = str(stage_entry.get(role_key, "")).strip()
         if not role:
             continue
+        execution_adapter = _adapter_execution_adapter(stage, role, adapter_type, produced_artifact)
         adapters.append(
             {
                 "role": role,
@@ -1942,13 +1997,15 @@ def _role_adapters_for_stage(stage_entry: dict[str, Any]) -> list[dict[str, Any]
                 "requiredInputs": list(required_inputs),
                 "producesArtifactTypes": [produced_artifact] if produced_artifact else [],
                 "blockedByReviewTypes": list(review_types),
-                "recommendedCommand": _adapter_recommended_command(stage, adapter_type, produced_artifact),
+                "recommendedCommand": execution_adapter["shellCommand"],
+                "executionAdapter": execution_adapter,
             }
         )
     for participant in stage_entry.get("participantRoles", []):
         role = str(participant).strip()
         if not role:
             continue
+        execution_adapter = _adapter_execution_adapter(stage, role, "participant", produced_artifact)
         adapters.append(
             {
                 "role": role,
@@ -1957,21 +2014,129 @@ def _role_adapters_for_stage(stage_entry: dict[str, Any]) -> list[dict[str, Any]
                 "requiredInputs": list(required_inputs),
                 "producesArtifactTypes": [produced_artifact] if produced_artifact else [],
                 "blockedByReviewTypes": list(review_types),
-                "recommendedCommand": _adapter_recommended_command(stage, "participant", produced_artifact),
+                "recommendedCommand": execution_adapter["shellCommand"],
+                "executionAdapter": execution_adapter,
             }
         )
     return adapters
 
 
 def _adapter_recommended_command(stage: str, adapter_type: str, produced_artifact: str) -> str:
+    artifact_arg = f" --artifact-type {produced_artifact}" if produced_artifact else ""
+    summary = f'{stage} {produced_artifact or "artifact"} captured'
     if adapter_type == "gate-owner":
-        return f"python -m tridev.cli gate --root . --run-id <run-id> --stage {stage} --status approved --approved-by <role>"
+        return (
+            "python -m tridev.cli gate --root . --run-id <run-id> "
+            f"--stage {stage} --status approved --approved-by <role>{artifact_arg}"
+        )
     if adapter_type == "module-executor":
         return (
             "python -m tridev.cli task-step --root . --run-id <run-id> "
             f"--task-id <task-id> --status completed --artifact <path> --summary \"{stage} {produced_artifact} captured\""
         )
+    if adapter_type in {"business-owner", "acting-owner"}:
+        return (
+            "python -m tridev.cli phase --root . --run-id <run-id> "
+            f"--stage {stage} --status completed --artifact <path>{artifact_arg} --summary \"{summary}\""
+        )
     return f"python -m tridev.cli role-plan --root . --run-id <run-id>"
+
+
+def _adapter_execution_adapter(stage: str, role: str, adapter_type: str, produced_artifact: str) -> dict[str, Any]:
+    artifact_arg = ["--artifact-type", produced_artifact] if produced_artifact else []
+    summary = f"{stage} {produced_artifact or 'artifact'} captured"
+    if adapter_type == "gate-owner":
+        return {
+            "kind": "tridev-cli",
+            "action": "approve-gate",
+            "command": "python",
+            "module": "tridev.cli",
+            "subcommand": "gate",
+            "cwd": ".",
+            "role": role,
+            "args": [
+                "--root",
+                ".",
+                "--run-id",
+                "<run-id>",
+                "--stage",
+                stage,
+                "--status",
+                "approved",
+                "--approved-by",
+                role,
+                *artifact_arg,
+            ],
+            "inputTemplates": [],
+            "artifactType": produced_artifact,
+            "shellCommand": _adapter_recommended_command(stage, adapter_type, produced_artifact),
+        }
+    if adapter_type == "module-executor":
+        return {
+            "kind": "tridev-cli",
+            "action": "record-task-step",
+            "command": "python",
+            "module": "tridev.cli",
+            "subcommand": "task-step",
+            "cwd": ".",
+            "role": role,
+            "args": [
+                "--root",
+                ".",
+                "--run-id",
+                "<run-id>",
+                "--task-id",
+                "<task-id>",
+                "--status",
+                "completed",
+            ],
+            "inputTemplates": [
+                {"flag": "--artifact", "placeholder": "<path>", "repeatable": True},
+                {"flag": "--summary", "placeholder": summary},
+            ],
+            "artifactType": produced_artifact,
+            "shellCommand": _adapter_recommended_command(stage, adapter_type, produced_artifact),
+        }
+    if adapter_type in {"business-owner", "acting-owner"}:
+        return {
+            "kind": "tridev-cli",
+            "action": "record-phase-result",
+            "command": "python",
+            "module": "tridev.cli",
+            "subcommand": "phase",
+            "cwd": ".",
+            "role": role,
+            "args": [
+                "--root",
+                ".",
+                "--run-id",
+                "<run-id>",
+                "--stage",
+                stage,
+                "--status",
+                "completed",
+                *artifact_arg,
+            ],
+            "inputTemplates": [
+                {"flag": "--artifact", "placeholder": "<path>", "repeatable": True},
+                {"flag": "--summary", "placeholder": summary},
+            ],
+            "artifactType": produced_artifact,
+            "shellCommand": _adapter_recommended_command(stage, adapter_type, produced_artifact),
+        }
+    return {
+        "kind": "tridev-cli",
+        "action": "refresh-role-plan",
+        "command": "python",
+        "module": "tridev.cli",
+        "subcommand": "role-plan",
+        "cwd": ".",
+        "role": role,
+        "args": ["--root", ".", "--run-id", "<run-id>"],
+        "inputTemplates": [],
+        "artifactType": produced_artifact,
+        "shellCommand": _adapter_recommended_command(stage, adapter_type, produced_artifact),
+    }
 
 
 def _executor_brief_payload(
@@ -2828,6 +2993,8 @@ def _is_git_worktree(root: Path) -> bool:
         ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
     return completed.returncode == 0 and completed.stdout.strip().lower() == "true"
@@ -2836,7 +3003,7 @@ def _is_git_worktree(root: Path) -> bool:
 def _git_status_entries(root: Path, relative_paths: list[str]) -> list[dict[str, str]]:
     command = ["git", "-C", str(root), "status", "--short", "--untracked-files=all", "--"]
     command.extend(relative_paths)
-    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if completed.returncode != 0:
         return []
     entries: list[dict[str, str]] = []
@@ -2857,7 +3024,7 @@ def _git_status_entries(root: Path, relative_paths: list[str]) -> list[dict[str,
 def _git_diff_text(root: Path, relative_paths: list[str]) -> str:
     command = ["git", "-C", str(root), "diff", "--no-ext-diff", "--binary", "--relative", "--"]
     command.extend(relative_paths)
-    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if completed.returncode != 0:
         return ""
     return completed.stdout[:20000]

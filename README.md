@@ -79,6 +79,8 @@ python -m tridev.cli host-profile --root . --host copilot-cli
 python -m tridev.cli host-probe --root . --host copilot-cli
 python -m tridev.cli knowledge-bundle --root . --run-id demo
 python -m tridev.cli prompt-context --root . --run-id demo
+python -m tridev.cli next --root .
+python -m tridev.cli continue --root . --run-id demo
 python -m tridev.cli playbook --root . --run-id demo
 python -m tridev.cli role-plan --root . --run-id demo
 python -m tridev.cli role-adapters --root . --run-id demo
@@ -97,6 +99,9 @@ python -m tridev.cli bundle --root . --run-id demo
 python -m tridev.cli verify-bundle --root . --run-id demo
 python -m tridev.cli index --root .
 ```
+
+- `next`：自动解析最新 active run，刷新 `knowledge-bundle`、`prompt-context`、`role-plan`、`role-adapters`、`executor-brief` 与 `task-plan`，然后直接返回当前 stage / owner / nextAction。
+- `continue`：和 `next` 相同，但允许显式指定 `--run-id`，用于恢复某条已知 run。
 
 当前 Copilot 主入口：
 

@@ -10,6 +10,7 @@ from tridev.workflow import (
     ReferenceEvidence,
     SCHEMA_VERSION,
     WorkflowGateError,
+    build_run_continue_summary,
     create_run,
     create_release_bundle,
     generate_executor_brief,
@@ -27,6 +28,7 @@ from tridev.workflow import (
     record_failure,
     record_gate,
     record_phase_result,
+    resolve_latest_active_run,
     record_stage_review,
     resolve_failure,
     resume_run,
@@ -217,6 +219,35 @@ class TriDevWorkflowTests(unittest.TestCase):
             index_file = generate_run_index(root)
             self.assertEqual(index_file, support_root / "docs" / "runs" / "index.json")
 
+    def test_resolve_latest_active_run_prefers_most_recent_non_completed_run(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+
+            create_run(root, run_id="older-run", task="older", reference_evidence=_reference_evidence())
+            create_run(root, run_id="latest-run", task="latest", reference_evidence=_reference_evidence())
+
+            self.assertEqual(resolve_latest_active_run(root), "latest-run")
+
+    def test_build_run_continue_summary_prepares_runtime_bundle_for_latest_run(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+
+            create_run(root, run_id="continue-run", task="continue me", reference_evidence=_reference_evidence())
+
+            payload = build_run_continue_summary(root)
+
+            self.assertEqual(payload["runId"], "continue-run")
+            self.assertEqual(payload["resolvedRunId"], "continue-run")
+            self.assertEqual(payload["resolvedBy"], "latest-active-run")
+            self.assertEqual(payload["currentStage"], "DISCOVERY")
+            self.assertEqual(payload["nextAction"], "record-phase-result")
+            prepared = payload["preparedFiles"]
+            self.assertTrue(Path(prepared["knowledgeBundlePath"]).exists())
+            self.assertTrue(Path(prepared["promptContextPath"]).exists())
+            self.assertTrue(Path(prepared["roleWorkPlanPath"]).exists())
+            self.assertTrue(Path(prepared["roleAdaptersPath"]).exists())
+            self.assertTrue(Path(prepared["taskPlanPath"]).exists())
+
     def test_playbook_role_work_plan_and_executor_brief_capture_current_stage_contract(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -245,7 +276,19 @@ class TriDevWorkflowTests(unittest.TestCase):
             self.assertEqual(role_plan["stages"][0]["moduleExecutor"], "TriDev")
             self.assertTrue(any(item["responsibility"] == "module-executor" for item in role_plan["stages"][0]["roleAssignments"]))
             self.assertEqual(role_adapters["stage"], "DISCOVERY")
+            self.assertEqual(role_adapters["nextAction"], "record-phase-result")
             self.assertTrue(any(item["adapterType"] == "module-executor" for item in role_adapters["adapters"]))
+            acting_owner_adapter = next(item for item in role_adapters["adapters"] if item["adapterType"] == "acting-owner")
+            self.assertEqual(acting_owner_adapter["recommendedCommand"], "python -m tridev.cli phase --root . --run-id <run-id> --stage DISCOVERY --status completed --artifact <path> --artifact-type reference-evidence --summary \"DISCOVERY reference-evidence captured\"")
+            self.assertEqual(acting_owner_adapter["executionAdapter"]["subcommand"], "phase")
+            self.assertEqual(acting_owner_adapter["executionAdapter"]["action"], "record-phase-result")
+            self.assertEqual(acting_owner_adapter["executionAdapter"]["artifactType"], "reference-evidence")
+            self.assertEqual(acting_owner_adapter["executionAdapter"]["role"], "ChiefProductOfficer")
+            self.assertEqual(acting_owner_adapter["executionAdapter"]["inputTemplates"][0]["flag"], "--artifact")
+            gate_owner_adapter = next(item for item in role_adapters["adapters"] if item["adapterType"] == "gate-owner")
+            self.assertEqual(gate_owner_adapter["executionAdapter"]["subcommand"], "gate")
+            self.assertEqual(gate_owner_adapter["executionAdapter"]["role"], "ChiefProductOfficer")
+            self.assertIn("ChiefProductOfficer", gate_owner_adapter["executionAdapter"]["args"])
             self.assertEqual(executor_brief["currentStage"], "DISCOVERY")
             self.assertEqual(executor_brief["businessOwner"], "ChiefProductOfficer")
             self.assertEqual(executor_brief["moduleExecutor"], "TriDev")
