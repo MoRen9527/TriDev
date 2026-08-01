@@ -38,6 +38,19 @@ from .host_runtime import (
     generate_host_usage_profile,
     list_supported_hosts,
 )
+from .phase_cli import (
+    run_phase_cli_gate,
+    run_tritest,
+    run_trideploy,
+    get_commands_for_stage,
+    PHASE_TEST_MAP,
+)
+from .project_scaffold import (
+    scaffold_project,
+    SIX_LAYER_FILES,
+    EXTRA_ROOT_FILES,
+    ScaffoldResult,
+)
 
 __all__ = [
     "ArtifactBinding",
@@ -69,6 +82,15 @@ __all__ = [
     "generate_prompt_context",
     "generate_host_usage_profile",
     "list_supported_hosts",
+    "run_phase_cli_gate",
+    "run_tritest",
+    "run_trideploy",
+    "get_commands_for_stage",
+    "PHASE_TEST_MAP",
+    "scaffold_project",
+    "SIX_LAYER_FILES",
+    "EXTRA_ROOT_FILES",
+    "ScaffoldResult",
     "run_workflow_engine_step",
     "summarize_run",
     "validate_run",

@@ -12,6 +12,7 @@ license = "MIT"
 
 [project.scripts]
 tridev-run = "tridev.cli:main"
+tridev-scaffold = "tridev.project_scaffold:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
