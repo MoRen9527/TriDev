@@ -47,6 +47,7 @@ ARTIFACT_TYPES: tuple[str, ...] = (
     "ops-plan",
     "budget-guard",
     "tech-plan",
+    "block-validator-map",
     "implementation",
     "test-report",
     "security-report",
@@ -1069,6 +1070,16 @@ def record_gate(
                 details={"runId": run_id},
             )
 
+        # CODING gate: validate block → validator coverage from DESIGNING stage
+        if canonical_stage == "CODING" and normalized_status == "approved":
+            covered, reason = _validate_block_validator_coverage(root_path, run_id)
+            if not covered:
+                raise WorkflowGateError(
+                    f"CODING gate blocked: {reason}",
+                    stage=canonical_stage,
+                    details={"runId": run_id, "remediation": "Run 'tridev generate-block-validator-map' or fix missing validators"},
+                )
+
         entry = GateLedgerEntry(
             gateId=gate_id or f"{canonical_stage.lower().replace('-', '_')}-gate",
             stage=canonical_stage,
@@ -1371,6 +1382,18 @@ def run_workflow_engine_step(
         elif not str(summary).strip():
             blocked_reason = "summary is required for record-phase-result"
         else:
+            # ── Phase CLI Gate (TriTest / TriDeployment) ──
+            # Execute before record_phase_result so test/deploy evidence is captured
+            # as part of the phase completion payload.
+            phase_cli_results: dict[str, Any] | None = None
+            _gate_stages = {"VERIFY-INTEGRATION", "REDTEAM", "QA", "DEPLOYMENT"}
+            if stage in _gate_stages:
+                try:
+                    from .phase_cli import run_phase_cli_gate
+                    phase_cli_results = run_phase_cli_gate(stage, module_path=str(root_path))
+                except Exception as exc:
+                    phase_cli_results = {"ok": False, "error": str(exc), "results": []}
+
             phase = record_phase_result(
                 root_path,
                 run_id=run_id,
@@ -1382,6 +1405,8 @@ def run_workflow_engine_step(
             )
             executed = True
             result = {"phaseResult": asdict(phase)}
+            if phase_cli_results is not None:
+                result["phaseCli"] = phase_cli_results
     elif action == "approve-gate":
         if not str(approved_by).strip():
             blocked_reason = "approved_by is required for approve-gate"
@@ -2721,6 +2746,138 @@ def _support_runs_dir(root: Path) -> Path:
 
 def support_root_path(root: str | Path) -> Path:
     return _support_root(Path(root).resolve())
+
+
+# ---------------------------------------------------------------------------
+# Block → Validator Mapping (L4 — TriTest validator contract)
+# ---------------------------------------------------------------------------
+
+def generate_block_validator_map_template() -> dict[str, Any]:
+    """Return the JSON schema for the ``block-validator-map.json`` artifact.
+
+    This artifact is produced during the DESIGNING stage and consumed by the
+    CODING gate to ensure every implementation block has a registered validator
+    (or an explicit waiver).
+    """
+    return {
+        "$schema": "https://trimetaverse.dev/schemas/block-validator-map-v1.json",
+        "description": (
+            "Maps each implementation block to its L4 validator. "
+            "Blocks without a suitable reusable validator may register a "
+            "temporary validator (subject to the 10-cycle lifecycle policy) "
+            "or declare a waiver with justification."
+        ),
+        "blockValidators": [
+            {
+                "blockId": "<module-or-file-path>",
+                "blockDescription": "<human-readable summary>",
+                "validatorType": "reusable | temporary | waived",
+                "validatorPath": "<path to validator script or test file>",
+                "validatorCommand": "<CLI invocation, e.g. tritest validate --target ...>",
+                "justification": "<required for temporary/waived>",
+                "createdAt": "<ISO-8601>",
+                "expiresAfterCycles": 10,
+            },
+        ],
+        "generatedAt": "<ISO-8601>",
+        "generatedBy": "ChiefTechnologyOfficer",
+    }
+
+
+def _validate_block_validator_coverage(
+    root: Path,
+    run_id: str,
+) -> tuple[bool, str]:
+    """Verify that every block in ``block-validator-map.json`` has a reachable validator.
+
+    Called during the CODING gate approval path.  Returns ``(is_covered, reason)``.
+    """
+    run_dir = _run_dir(root, run_id)
+    # Locate the block-validator-map from the DESIGNING phase result
+    designing_phase = run_dir / "phase-results" / "DESIGNING.json"
+    if not designing_phase.exists():
+        return False, "DESIGNING phase result not found — cannot verify block-validator-map"
+
+    phase_data = _read_json(designing_phase)
+    artifact_refs: list[str] = []
+    raw_refs = phase_data.get("artifactRefs", [])
+    if isinstance(raw_refs, list):
+        artifact_refs = [str(item).strip() for item in raw_refs if str(item).strip()]
+
+    # Walk artifact bindings to locate the block-validator-map file
+    bindings_file = run_dir / "artifact-bindings.json"
+    block_validator_path: Path | None = None
+    if bindings_file.exists():
+        bindings = _read_json(bindings_file)
+        for binding in bindings.get("bindings", []):
+            if str(binding.get("artifactType", "")).strip() != "block-validator-map":
+                continue
+            refs = binding.get("artifactRefs", [])
+            if isinstance(refs, list) and refs:
+                candidate = _resolve_artifact(root, str(refs[0]).strip())
+                if candidate.exists():
+                    block_validator_path = candidate
+                    break
+
+    # Fallback: look for the file directly in the artifact refs
+    if block_validator_path is None:
+        for ref in artifact_refs:
+            candidate = _resolve_artifact(root, ref)
+            if candidate.exists() and candidate.name in (
+                "block-validator-map.json",
+                "block-validator-map.yml",
+                "block-validator-map.yaml",
+            ):
+                block_validator_path = candidate
+                break
+
+    if block_validator_path is None:
+        return (
+            False,
+            "block-validator-map.json not found in DESIGNING artifacts — "
+            "run 'tridev generate-block-validator-map' or re-bind the artifact",
+        )
+
+    # Parse the map
+    map_data = _read_json(block_validator_path)
+    blocks = map_data.get("blockValidators", [])
+    if not isinstance(blocks, list) or not blocks:
+        return False, "block-validator-map.json contains no blockValidators entries"
+
+    missing: list[str] = []
+    waived: list[str] = []
+    for block in blocks:
+        block_id = str(block.get("blockId", "")).strip()
+        validator_type = str(block.get("validatorType", "")).strip().lower()
+        validator_path = str(block.get("validatorPath", "")).strip()
+
+        if validator_type == "waived":
+            waived.append(block_id)
+            continue
+
+        if not validator_path:
+            missing.append(f"{block_id} (no validatorPath)")
+            continue
+
+        resolved = _resolve_artifact(root, validator_path)
+        if not resolved.exists():
+            missing.append(f"{block_id} (validator not found: {validator_path})")
+
+    reason_parts: list[str] = []
+    if missing:
+        reason_parts.append(
+            f"{len(missing)} block(s) missing validators: {', '.join(missing)}"
+        )
+    if waived:
+        reason_parts.append(
+            f"{len(waived)} block(s) waived: {', '.join(waived)}"
+        )
+    if not reason_parts:
+        reason_parts.append("All blocks have reachable validators")
+
+    if missing:
+        return False, " | ".join(reason_parts)
+    return True, " | ".join(reason_parts)
 
 
 def support_runs_root_path(root: str | Path) -> Path:

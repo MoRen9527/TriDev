@@ -354,6 +354,8 @@ def scaffold_project(
                 cwd=str(project_root),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=30,
             )
             if init_result.returncode == 0:
@@ -371,6 +373,8 @@ def scaffold_project(
                     cwd=str(project_root),
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=30,
                 )
 
@@ -382,6 +386,8 @@ def scaffold_project(
                     cwd=str(project_root),
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=30,
                 )
                 if commit_result.returncode == 0:
